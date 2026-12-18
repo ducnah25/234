@@ -1,0 +1,42 @@
+#!name=Locket Gold VIP + PhotoBooth & AI
+#!desc=Tích hợp hoàn chỉnh Locket Gold VIP (RevenueCat + Remote Config), PhotoBooth (PTB), AI Filter, AI Caption, Gold Badge & Mở khóa ảnh mờ cho Shadowrocket (Host: danhjav.cv)
+#!system=ios
+#!category=Locket
+#!author=đanh tồ x HexDen
+
+[General]
+# Đổi "danhjav.cv" thành tên miền host của bạn nếu bạn dùng tên miền khác (hoặc chạy qua locket-dns-server sẽ tự động rewrite)
+update-url = https://danhjav.cv/LocketGold.sgmodule
+
+[Rule]
+# Chặn QUIC (UDP 443) để Shadowrocket MITM bắt được toàn bộ request HTTPS
+AND,((DOMAIN,api.locketcamera.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
+AND,((DOMAIN,us-central1-locket-4252a.cloudfunctions.net),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
+AND,((DOMAIN,firebaseremoteconfig.googleapis.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
+AND,((DOMAIN,api.revenuecat.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
+AND,((DOMAIN,api.rc-backup.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
+
+[Script]
+# 1. Mở khóa gói Locket Gold VIP + AI + Filter Pack qua RevenueCat (hỗ trợ cả rc-backup)
+locket_revenuecat = type=http-response, pattern=^https:\/\/api\.(?:revenuecat|rc-backup)\.com\/.+\/(?:receipts|subscribers)(?:\/[^?]*)?(?:\?.*)?$, script-path=https://danhjav.cv/js/locket_DucAnh25.js?v=9, requires-body=true, max-size=-1, timeout=60
+
+# 2. Xóa ETag & cache header để luôn nhận phản hồi mới từ RevenueCat và Remote Config
+locket_delete_header = type=http-request, pattern=^https:\/\/(?:api\.(?:revenuecat|rc-backup)\.com|firebaseremoteconfig\.googleapis\.com)\/.+, script-path=https://danhjav.cv/js/locket_delete_header.js?v=9, timeout=60
+
+# 3. Mở khóa toàn bộ Firebase Remote Config (PhotoBooth PTB 1-4 ảnh, AI Filters, Custom Frames, Captions)
+locket_unlocked = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+, script-path=https://danhjav.cv/js/locket_unlocked.js?v=9, requires-body=true, max-size=-1, timeout=60
+
+# 4. AI Filter & PhotoBooth (PTB) Image Generation Bridge (Gemini/OpenAI + ghép khung PTB)
+locket_filters = type=http-request, pattern=^https:\/\/(?:api\.locketcamera\.com|us-central1-locket-4252a\.cloudfunctions\.net)\/(?:[^?#]*\/)?generateFilteredImage(?:\?.*)?$, script-path=https://danhjav.cv/js/locket_filters.js?v=9, requires-body=true, max-size=-1, timeout=60
+
+# 5. AI Caption Bridge (Groq/Gemini Vision)
+locket_captions = type=http-request, pattern=^https:\/\/(?:api\.locketcamera\.com|us-central1-locket-4252a\.cloudfunctions\.net)\/(?:[^?#]*\/)?generateCaption(?:\?.*)?$, script-path=https://danhjav.cv/js/locket_captions.js?v=9, requires-body=true, max-size=-1, timeout=60
+
+# 6. Giữ Huy hiệu Locket Gold luôn BẬT khi đổi thông tin cá nhân
+locket_badge_req = type=http-request, pattern=^https:\/\/api\.locketcamera\.com\/changeProfileInfo(?:\?.*)?$, script-path=https://danhjav.cv/js/locket_badge.js?v=9, timeout=30
+
+# 7. Bật Gold Badge + Mở khóa & làm nét ảnh AI/Gold bị mờ trên feed/history
+locket_badge = type=http-response, pattern=^https:\/\/api\.locketcamera\.com\/(?:fetchUserV2|fetchUser|getUser|getUsers|getUserByUsername|getFriends|fetchFriends|getLatestMomentV2|getMomentsV2|postMomentV2|getMoments|fetchMoments|getHistory|getFeed)\/?(?:\?.*)?$, script-path=https://danhjav.cv/js/locket_badge.js?v=9, requires-body=true, max-size=-1, timeout=30
+
+[MITM]
+hostname = %APPEND% api.locketcamera.com, cdn.locketcamera.com, us-central1-locket-4252a.cloudfunctions.net, firebaseremoteconfig.googleapis.com, api.revenuecat.com, api.rc-backup.com
